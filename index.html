@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101116">
+  <title>GTA6GO — Rockstar Services Status</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101116;
+      --panel: #181a22;
+      --panel-2: #20232d;
+      --line: #303440;
+      --text: #f2f3f7;
+      --muted: #9298a8;
+      --green: #39c879;
+      --yellow: #f2bd4b;
+      --red: #f05b65;
+      --gray: #9298a8;
+      --accent: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 22px 14px;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .widget { width: 100%; max-width: 520px; margin: 0 auto; }
+    .top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .logo {
+      width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center;
+      border: 1px solid #474052; border-radius: 12px;
+      background: linear-gradient(145deg, #292333, #171820);
+      color: #c4a8ff; font-weight: 900; letter-spacing: -1px;
+    }
+    h1 { margin: 0; font-size: 15px; line-height: 1.2; letter-spacing: .07em; }
+    .subtitle { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .overall {
+      display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+      padding: 7px 10px; border: 1px solid var(--line); border-radius: 999px;
+      background: var(--panel); color: var(--muted); font-size: 11px; font-weight: 650;
+    }
+    .dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: var(--gray); }
+    .overall.operational { color: var(--green); border-color: #285a42; }
+    .overall.operational .dot { background: var(--green); box-shadow: 0 0 9px #39c87988; }
+    .overall.degraded { color: var(--yellow); border-color: #66532b; }
+    .overall.degraded .dot { background: var(--yellow); }
+    .overall.outage { color: var(--red); border-color: #65343a; }
+    .overall.outage .dot { background: var(--red); }
+    .group {
+      margin-top: 12px; overflow: hidden; border: 1px solid var(--line);
+      border-radius: 14px; background: var(--panel);
+    }
+    .group-title {
+      display: flex; align-items: center; gap: 9px; padding: 13px 15px;
+      border-bottom: 1px solid var(--line); font-weight: 750; font-size: 13px;
+    }
+    .group-icon {
+      width: 25px; height: 25px; display: grid; place-items: center;
+      border-radius: 8px; background: var(--panel-2); color: #c3a9ff; font-size: 13px;
+    }
+    .service {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      min-height: 43px; padding: 9px 15px; border-bottom: 1px solid #292c36;
+    }
+    .service:last-child { border-bottom: 0; }
+    .service-name { color: #e4e6ed; font-size: 12px; }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      color: var(--muted); font-size: 10px; font-weight: 700;
+    }
+    .status .dot { width: 6px; height: 6px; }
+    .status.operational { color: var(--green); }
+    .status.operational .dot { background: var(--green); }
+    .status.degraded { color: var(--yellow); }
+    .status.degraded .dot { background: var(--yellow); }
+    .status.outage { color: var(--red); }
+    .status.outage .dot { background: var(--red); }
+    .status.unknown .dot { background: var(--gray); }
+    .footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 7px;
+      margin-top: 13px; color: var(--muted); font-size: 10px;
+    }
+    .footer a { color: #bca4f4; text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+    .notice {
+      margin-top: 13px; padding: 10px 12px; border: 1px solid #3b3948;
+      border-radius: 10px; background: #191821; color: #b8b4c5; font-size: 10px;
+    }
+    @media (max-width: 380px) {
+      body { padding: 16px 10px; }
+      h1 { font-size: 13px; }
+      .overall { padding: 6px 8px; font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="widget">
+    <header class="top">
+      <div class="brand">
+        <div class="logo">G6</div>
+        <div>
+          <h1>ROCKSTAR SERVICES</h1>
+          <div class="subtitle">GTA6GO · Мониторинг сервисов</div>
+        </div>
+      </div>
+      <div class="overall" id="overall"><span class="dot"></span><span id="overallText">Ожидание данных</span></div>
+    </header>
+
+    <section id="groups" aria-live="polite"></section>
+
+    <footer class="footer">
+      <span id="updated">Последняя проверка: —</span>
+      <span>Автообновление: 60 сек.</span>
+      <a href="https://support.rockstargames.com/servicestatus" target="_blank" rel="noopener">Источник Rockstar ↗</a>
+    </footer>
+    <div class="notice" id="notice">
+      Подключение к источнику статусов ещё не настроено. Сейчас все компоненты имеют статус «Нет данных» — это не означает, что сервисы не работают.
+    </div>
+  </main>
+
+  <script>
+    /*
+      ОЖИДАЕМЫЙ ФОРМАТ ОТ ВАШЕГО СЕРВЕРА:
+      GET /api/status
+
+      {
+        "updatedAt": "2026-11-27T12:00:00Z",
+        "services": {
+          "gta_ps5": "operational",
+          "gta_ps4": "operational",
+          "gta_xbox_series": "degraded",
+          "gta_xbox_one": "operational",
+          "gta_pc": "operational",
+          "online_auth": "operational",
+          "launcher": "operational",
+          "store": "operational",
+          "cfx_auth": "operational",
+          "fivem": "operational",
+          "redm": "operational",
+          "community_servers": "operational",
+          "marketplace": "operational"
+        }
+      }
+
+      Допустимые значения: operational, degraded, outage, unknown.
+      Пока сервер не подключён, интерфейс честно показывает «Нет данных».
+    */
+
+    const POLL_INTERVAL = 60_000;
+    const API_URL = "/api/status";
+
+    const groups = [
+      {
+        title: "Grand Theft Auto Online",
+        icon: "GTA",
+        items: [
+          ["PlayStation 5", "gta_ps5"],
+          ["PlayStation 4", "gta_ps4"],
+          ["Xbox Series X|S", "gta_xbox_series"],
+          ["Xbox One", "gta_xbox_one"],
+          ["PC", "gta_pc"]
+        ]
+      },
+      {
+        title: "Online Services",
+        icon: "WEB",
+        items: [
+          ["Authentication", "online_auth"],
+          ["Rockstar Games Launcher", "launcher"],
+          ["Store", "store"]
+        ]
+      },
+
+    ];
+
+    const labels = {
+      operational: "Работает",
+      degraded: "Проблемы",
+      outage: "Не работает",
+      unknown: "Нет данных"
+    };
+
+    const allKeys = groups.flatMap(group => group.items.map(item => item[1]));
+    let currentStatuses = Object.fromEntries(allKeys.map(key => [key, "unknown"]));
+
+    function render() {
+      const root = document.getElementById("groups");
+      root.innerHTML = groups.map(group => `
+        <section class="group">
+          <div class="group-title">
+            <span class="group-icon">${group.icon}</span>
+            <span>${group.title}</span>
+          </div>
+          ${group.items.map(([name, key]) => {
+            const status = labels[currentStatuses[key]] ? currentStatuses[key] : "unknown";
+            return `
+              <div class="service">
+                <span class="service-name">${name}</span>
+                <span class="status ${status}">
+                  <span class="dot"></span>${labels[status]}
+                </span>
+              </div>`;
+          }).join("")}
+        </section>
+      `).join("");
+
+      const values = Object.values(currentStatuses);
+      const overall = document.getElementById("overall");
+      const overallText = document.getElementById("overallText");
+      overall.className = "overall";
+
+      if (values.includes("outage")) {
+        overall.classList.add("outage");
+        overallText.textContent = "Есть сбои";
+      } else if (values.includes("degraded")) {
+        overall.classList.add("degraded");
+        overallText.textContent = "Есть проблемы";
+      } else if (values.every(value => value === "operational")) {
+        overall.classList.add("operational");
+        overallText.textContent = "Все системы работают";
+      } else {
+        overallText.textContent = "Неполные данные";
+      }
+    }
+
+    function formatDate(value) {
+      if (!value) return "—";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "—";
+      return new Intl.DateTimeFormat("ru-RU", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      }).format(date);
+    }
+
+    async function updateStatuses() {
+      const notice = document.getElementById("notice");
+      try {
+        const response = await fetch(API_URL, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+
+        if (!data || !data.services || typeof data.services !== "object") {
+          throw new Error("Некорректный формат ответа API");
+        }
+
+        for (const key of allKeys) {
+          const value = data.services[key];
+          currentStatuses[key] = Object.hasOwn(labels, value) ? value : "unknown";
+        }
+
+        document.getElementById("updated").textContent =
+          "Последняя проверка: " + formatDate(data.updatedAt || new Date().toISOString());
+        notice.hidden = true;
+        render();
+      } catch (error) {
+        notice.hidden = false;
+        notice.textContent =
+          "Не удалось получить данные мониторинга. Проверьте подключение серверного API. Статусы не подменяются демонстрационными значениями.";
+        console.warn("Status API error:", error);
+      }
+    }
+
+    render();
+    updateStatuses();
+    setInterval(updateStatuses, POLL_INTERVAL);
+  </script>
+</body>
+</html>
