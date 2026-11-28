@@ -1,0 +1,34 @@
+name: Test Rockstar Access
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check Rockstar status page
+        run: |
+          echo "Checking Rockstar..."
+
+          CODE=$(curl -L \
+            -A "Mozilla/5.0 GTA6GO Monitor" \
+            -sS \
+            --max-time 30 \
+            -o page.html \
+            -w "%{http_code}" \
+            "https://support.rockstargames.com/servicestatus?lang=en")
+
+          echo "HTTP STATUS: $CODE"
+          echo "PAGE CONTENT:"
+          head -c 1500 page.html
+          echo
+          
+          if [ "$CODE" = "200" ]; then
+            echo "Rockstar page is accessible!"
+          else
+            echo "Rockstar request failed."
+          fi
