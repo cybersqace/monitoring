@@ -1,17 +1,15 @@
-const ROCKSTAR_ENDPOINTS = [
-  "https://support.rockstargames.com/services/status.json",
-  "https://support.rockstargames.com/ru/services/status.json"
-];
+const STATUS_URL =
+  "https://support.rockstargames.com/servicestatus?oldsiteredirect=Welcome";
 
 const COMPONENTS = {
-  gta_ps5: ["Grand Theft Auto Online", ["PlayStation 5", "PS5"]],
-  gta_ps4: ["Grand Theft Auto Online", ["PlayStation 4", "PS4"]],
-  gta_xbox_series: ["Grand Theft Auto Online", ["Xbox Series X|S", "Xbox Series X/S"]],
-  gta_xbox_one: ["Grand Theft Auto Online", ["Xbox One"]],
-  gta_pc: ["Grand Theft Auto Online", ["PC"]],
-  online_auth: ["Online Services", ["Authentication"]],
-  launcher: ["Online Services", ["Rockstar Games Launcher"]],
-  store: ["Online Services", ["Store"]]
+  gta_ps5: ["PlayStation 5"],
+  gta_ps4: ["PlayStation 4"],
+  gta_xbox_series: ["Xbox Series X|S", "Xbox Series X/S"],
+  gta_xbox_one: ["Xbox One"],
+  gta_pc: ["PC"],
+  online_auth: ["Authentication"],
+  launcher: ["Rockstar Games Launcher"],
+  store: ["Store"]
 };
 
 function normalize(value) {
@@ -25,97 +23,154 @@ function normalize(value) {
 
 function toStatus(value) {
   const s = normalize(value);
-  if (!s) return "unknown";
-  if (/(major outage|major incident|outage|не работает|критическ|серьезн|недоступ)/.test(s)) return "outage";
-  if (/(degraded|partial|limited|maintenance|перебо|огранич|обслужив|частич|сниж)/.test(s)) return "degraded";
-  if (/(operational|active|up|работает|активен|нормальн)/.test(s)) return "operational";
+
+  if (/major outage|major disruption|не работает|недоступ|критическ/.test(s))
+    return "outage";
+
+  if (/partial outage|service disruption|degraded|limited|maintenance|перебо|огранич|обслужив|частич/.test(s))
+    return "degraded";
+
+  if (/all services operational|operational|работает|нормальн/.test(s))
+    return "operational";
+
   return "unknown";
 }
 
-function findGroup(groups, wanted) {
-  const target = normalize(wanted);
-  return groups.find(group => normalize(group.name) === target);
+function cleanHtml(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/'/g, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-function findComponent(group, aliases) {
-  const platforms = group?.services_platforms || group?.platforms || [];
-  const wanted = aliases.map(normalize);
-  return platforms.find(item => wanted.includes(normalize(item.name)));
+function getSection(text, startName, endName) {
+  const start = text.indexOf(normalize(startName));
+  if (start === -1) return "";
+
+  const end = endName
+    ? text.indexOf(normalize(endName), start + 1)
+    : -1;
+
+  return text.slice(start, end === -1 ? undefined : end);
 }
 
-function extractStatus(item) {
-  return item?.service_status?.status ??
-         item?.status?.status ??
-         item?.status ??
-         item?.service_status ??
-         item?.state ??
-         null;
-}
+function findStatus(section, aliases) {
+  for (const alias of aliases) {
+    const name = normalize(alias);
+    const index = section.indexOf(name);
 
-function parsePayload(payload) {
-  const groups = payload?.statuses || payload?.data?.statuses || [];
-  const services = {};
+    if (index === -1) continue;
 
-  for (const [key, [groupName, aliases]] of Object.entries(COMPONENTS)) {
-    const group = findGroup(groups, groupName);
-    const component = findComponent(group, aliases);
-    services[key] = toStatus(extractStatus(component));
+    const nearby = section.slice(index + name.length, index + name.length + 180);
+
+    const match = nearby.match(
+      /all services operational|major outage|major disruption|partial outage|service disruption|degraded performance|limited|maintenance|operational|outage|unavailable|не работает|недоступен|перебои/ 
+    );
+
+    if (match) return toStatus(match[0]);
   }
 
+  return "unknown";
+}
+
+function parsePage(html) {
+  const text = normalize(cleanHtml(html));
+
+  const gta = getSection(
+    text,
+    "Grand Theft Auto Online",
+    "Red Dead Online"
+  );
+
+  const online = getSection(
+    text,
+    "Online Services",
+    "Cfx"
+  );
+
+  const services = {};
+
+  for (const [key, aliases] of Object.entries(COMPONENTS)) {
+    const section = key.startsWith("gta_") ? gta : online;
+    services[key] = findStatus(section, aliases);
+  }
+
+  const recognized = Object.values(services)
+    .filter(status => status !== "unknown").length;
+
   return {
-    updatedAt: payload?.updated || payload?.updated_at || new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
     services,
-    source: "Rockstar Games Service Status"
+    recognized
   };
 }
 
-export async function onRequestGet({ request }) {
+export async function onRequestGet() {
   const headers = {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "public, max-age=30, s-maxage=30",
     "access-control-allow-origin": "*"
   };
 
-  let lastError = "Unknown upstream error";
-
-  for (const endpoint of ROCKSTAR_ENDPOINTS) {
-    try {
-      const upstream = await fetch(endpoint, {
-        headers: {
-          "accept": "application/json",
-          "user-agent": "GTA6GO-Service-Monitor/1.0"
-        },
-        cf: { cacheTtl: 30, cacheEverything: true }
-      });
-
-      if (!upstream.ok) {
-        lastError = `Rockstar returned HTTP ${upstream.status}`;
-        continue;
+  try {
+    const response = await fetch(STATUS_URL, {
+      headers: {
+        "accept": "text/html",
+        "user-agent": "Mozilla/5.0 (compatible; GTA6GO-Monitor/1.0)"
+      },
+      cf: {
+        cacheTtl: 30,
+        cacheEverything: true
       }
+    });
 
-      const payload = await upstream.json();
-      const result = parsePayload(payload);
-
-      // Guard against a changed or unexpected upstream schema.
-      const recognized = Object.values(result.services).filter(v => v !== "unknown").length;
-      if (recognized === 0) {
-        return new Response(JSON.stringify({
-          error: "Rockstar status feed format was not recognized",
-          updatedAt: result.updatedAt,
-          services: result.services
-        }), { status: 502, headers });
-      }
-
-      return new Response(JSON.stringify(result), { status: 200, headers });
-    } catch (error) {
-      lastError = String(error?.message || error);
+    if (!response.ok) {
+      throw new Error(`Rockstar returned HTTP ${response.status}`);
     }
-  }
 
-  return new Response(JSON.stringify({
-    error: "Unable to retrieve Rockstar status",
-    details: lastError,
-    updatedAt: new Date().toISOString(),
-    services: Object.fromEntries(Object.keys(COMPONENTS).map(key => [key, "unknown"]))
-  }), { status: 502, headers });
+    const html = await response.text();
+    const result = parsePage(html);
+
+    if (result.recognized === 0) {
+      return new Response(JSON.stringify({
+        error: "Could not recognize Rockstar status page format",
+        services: result.services,
+        updatedAt: result.updatedAt
+      }), {
+        status: 502,
+        headers
+      });
+    }
+
+    return new Response(JSON.stringify({
+      updatedAt: result.updatedAt,
+      services: result.services,
+      source: "Rockstar Games Service Status"
+    }), {
+      status: 200,
+      headers
+    });
+
+  } catch (error) {
+    return new Response(JSON.stringify({
+      error:
+
+
+"Unable to retrieve Rockstar status",
+      details: String(error?.message || error),
+      updatedAt: new Date().toISOString(),
+      services: Object.fromEntries(
+        Object.keys(COMPONENTS).map(key => [key, "unknown"])
+      )
+    }), {
+      status: 502,
+      headers
+    });
+  }
 }
