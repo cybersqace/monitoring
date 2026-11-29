@@ -1,28 +1,53 @@
-name: Test Rockstar Access
+name: Test Rockstar Browser Access
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "*/5 * * * *"
 
 jobs:
   test:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check Rockstar status page
-        shell: bash
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
         run: |
-          echo "Checking Rockstar..."
+          npm install playwright
+          npx playwright install --with-deps chromium
 
-          curl --http1.1 -L \
-            -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" \
-            -H "Accept: text/html,application/xhtml+xml" \
-            -sS \
-            --max-time 30 \
-            -o page.html \
-            -w "HTTP STATUS: %{http_code}\n" \
-            "https://support-rockstargames-com.translate.goog/servicestatus?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en"
+      - name: Open Rockstar through Google Translate
+        run: |
+          node --input-type=module «'EOF'
+          import { chromium } from 'playwright';
 
-          echo "PAGE CONTENT:"
-          head -c 1500 page.html
+          const browser = await chromium.launch({
+            headless: true
+          });
+
+          const page = await browser.newPage();
+
+          try {
+            const response = await page.goto(
+              'https://support-rockstargames-com.translate.goog/servicestatus?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en',
+              {
+                waitUntil: 'domcontentloaded',
+                timeout: 90000
+              }
+            );
+
+            await page.waitForTimeout(10000);
+
+            console.log('HTTP STATUS:', response?.status());
+            console.log('PAGE TITLE:', await page.title());
+            console.log('PAGE TEXT:');
+            console.log((await page.locator('body').innerText()).slice(0, 5000));
+
+          } catch (error) {
+            console.log('BROWSER ERROR:', error.message);
+          }
+
+          await browser.close();
+          EOF
