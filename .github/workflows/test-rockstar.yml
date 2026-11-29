@@ -19,4 +19,5 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Run browser test
-        run: node test.mjs
+        run: |
+          node -e "const { chromium } = require('playwright'); (async () => { const browser = await chromium.launch({headless:true}); const page = await browser.newPage(); try { const response = await page.goto('https://support-rockstargames-com.translate.goog/servicestatus?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en', {waitUntil:'domcontentloaded', timeout:90000}); await page.waitForTimeout(10000); console.log('HTTP STATUS:', response?.status()); console.log('PAGE TITLE:', await page.title()); console.log('PAGE TEXT:', (await page.locator('body').innerText()).slice(0,5000)); } catch(e) { console.log('BROWSER ERROR:', e.message); } await browser.close(); })();"
