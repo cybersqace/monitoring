@@ -22,7 +22,7 @@ jobs:
             --max-time 30 \
             -o page.html \
             -w "HTTP STATUS: %{http_code}\n" \
-            "https://support.rockstargames.com/servicestatus?lang=en"
+            "https://support-rockstargames-com.translate.goog/servicestatus?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en"
 
           echo "PAGE CONTENT:"
           head -c 1500 page.html
