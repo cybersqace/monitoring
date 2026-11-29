@@ -18,24 +18,18 @@ jobs:
           npm install playwright
           npx playwright install --with-deps chromium
 
-      - name: Open Rockstar through Google Translate
+      - name: Open Rockstar
         run: |
-          node --input-type=module «'EOF'
+          cat > test.mjs «'SCRIPT'
           import { chromium } from 'playwright';
 
-          const browser = await chromium.launch({
-            headless: true
-          });
-
+          const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
 
           try {
             const response = await page.goto(
               'https://support-rockstargames-com.translate.goog/servicestatus?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en',
-              {
-                waitUntil: 'domcontentloaded',
-                timeout: 90000
-              }
+              { waitUntil: 'domcontentloaded', timeout: 90000 }
             );
 
             await page.waitForTimeout(10000);
@@ -50,4 +44,6 @@ jobs:
           }
 
           await browser.close();
-          EOF
+          SCRIPT
+
+          node test.mjs
