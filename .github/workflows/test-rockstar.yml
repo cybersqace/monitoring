@@ -14,13 +14,14 @@ jobs:
         run: |
           echo "Checking Rockstar..."
 
-          CODE=$(curl -L \
-            -A "Mozilla/5.0 GTA6GO Monitor" \
-            -sS \
-            --max-time 30 \
-            -o page.html \
-            -w "%{http_code}" \
-            "https://support.rockstargames.com/servicestatus?lang=en")
+          CODE=$(curl --http1.1 -L \
+  -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36" \
+  -H "Accept: text/html,application/xhtml+xml" \
+  -sS \
+  --max-time 30 \
+  -o page.html \
+  -w "%{http_code}" \
+  "https://support.rockstargames.com/servicestatus?lang=en")
 
           echo "HTTP STATUS: $CODE"
           echo "PAGE CONTENT:"
